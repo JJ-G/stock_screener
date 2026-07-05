@@ -1,0 +1,2227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能选股系统</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #f5f6fa;
+            color: #333;
+            font-size: 14px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 24px 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header h1 { font-size: 22px; font-weight: 600; }
+        .header .info { font-size: 13px; opacity: 0.9; margin-top: 4px; }
+        .header-right {
+            text-align: right;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .landscape-toggle-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .landscape-toggle-btn:hover { background: rgba(255,255,255,0.3); }
+        .landscape-toggle-btn.active {
+            background: white;
+            color: #667eea;
+            border-color: white;
+        }
+        .refresh-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        .refresh-btn:hover { background: rgba(255,255,255,0.3); }
+        .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .download-btn {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .download-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 10px rgba(17,153,142,0.5); }
+
+        .control-panel {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        .control-row {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 16px;
+            align-items: flex-end;
+            flex-wrap: wrap;
+        }
+        .control-item { flex: 1; min-width: 200px; }
+        .control-item label {
+            display: block;
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+        .control-item select,
+        .control-item input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            background: white;
+        }
+        .control-item select:focus,
+        .control-item input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,0.4); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        .conditions-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #f0f0f0;
+        }
+        .condition-tag {
+            padding: 4px 12px;
+            background: #f0f3ff;
+            color: #667eea;
+            border-radius: 12px;
+            font-size: 12px;
+        }
+        .condition-tag .count {
+            font-weight: 600;
+            margin-left: 4px;
+        }
+
+        .results-summary {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 16px;
+            align-items: center;
+        }
+        .results-summary .count {
+            font-size: 20px;
+            font-weight: 600;
+            color: #667eea;
+        }
+        .sort-controls {
+            margin-left: auto;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            font-size: 13px;
+            color: #666;
+        }
+        .sort-controls select {
+            padding: 4px 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .stock-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            transition: all 0.2s;
+        }
+        .stock-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+
+        .stock-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .stock-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .stock-title .code { color: #333; }
+        .stock-title .name { color: #667eea; margin-left: 8px; }
+        .stock-title .industry {
+            font-size: 12px;
+            color: #999;
+            margin-left: 12px;
+            font-weight: normal;
+            background: #f5f6fa;
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+        .stock-price {
+            text-align: right;
+        }
+        .stock-price .price { font-size: 20px; font-weight: 600; }
+        .stock-price .pct {
+            font-size: 14px;
+            margin-left: 8px;
+            font-weight: 500;
+        }
+        .price-up { color: #ef232a; }
+        .price-down { color: #14b143; }
+
+        .stock-metrics {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+            padding: 12px;
+            background: #fafbfc;
+            border-radius: 8px;
+        }
+        .metric { text-align: center; }
+        .metric .label { font-size: 12px; color: #999; margin-bottom: 4px; }
+        .metric .value { font-size: 15px; font-weight: 600; color: #333; }
+
+        .charts-col {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .chart-card {
+            background: #fafbfc;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .chart-tabs {
+            display: flex;
+            background: #f0f2f5;
+            border-bottom: 1px solid #e8e8e8;
+        }
+        .chart-tab {
+            flex: 1;
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: 500;
+            color: #666;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+        .chart-tab:hover {
+            color: #667eea;
+        }
+        .chart-tab.active {
+            color: #667eea;
+            background: white;
+            border-bottom-color: #667eea;
+        }
+        .chart-plot-wrap {
+            position: relative;
+            width: 100%;
+            height: 420px;
+            touch-action: pan-y;
+        }
+        .chart-plot {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        .chart-plot.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .layout-toggle {
+            display: flex;
+            gap: 4px;
+            background: #f0f2f5;
+            padding: 4px;
+            border-radius: 8px;
+        }
+        .layout-toggle-btn {
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #666;
+            transition: all 0.2s;
+            border: none;
+            background: transparent;
+            white-space: nowrap;
+        }
+        .layout-toggle-btn.active {
+            background: white;
+            color: #667eea;
+            font-weight: 500;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+        .empty-state .icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+        .empty-state .text { font-size: 16px; }
+
+        .landscape-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        .landscape-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(102,126,234,0.4); }
+
+        .copy-btn {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            margin-left: 10px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .copy-btn:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(17,153,142,0.4); }
+        .copy-btn-small {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .copy-btn-small:hover { transform: translateY(-1px); box-shadow: 0 2px 6px rgba(17,153,142,0.4); }
+        .copy-btn-small.copied, .copy-btn.copied {
+            background: linear-gradient(135deg, #f7971e 0%, #ffd200 100%);
+        }
+
+        /* 分页样式 */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 24px;
+            padding: 16px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        .page-btn {
+            padding: 8px 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: white;
+            color: #666;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .page-btn:hover:not(:disabled) {
+            border-color: #667eea;
+            color: #667eea;
+            background: #f5f3ff;
+        }
+        .page-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .page-numbers {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .page-num {
+            width: 36px;
+            height: 36px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: white;
+            color: #666;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .page-num:hover:not(.active) {
+            border-color: #667eea;
+            color: #667eea;
+        }
+        .page-num.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-color: #667eea;
+            color: white;
+        }
+        .page-dots {
+            padding: 0 8px;
+            color: #999;
+            font-size: 14px;
+        }
+
+        /* AI智能分析样式 */
+        .btn-ai {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .btn-ai:hover { transform: translateY(-1px); box-shadow: 0 2px 10px rgba(102,126,234,0.5); }
+
+        /* AI快速面板 */
+        .ai-quick-panel {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 14px;
+            padding: 18px 22px;
+            margin-bottom: 20px;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+        .ai-quick-panel::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -10%;
+            width: 200px;
+            height: 200px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+        }
+        .ai-quick-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            position: relative;
+            z-index: 1;
+        }
+        .ai-quick-title {
+            font-size: 18px;
+            font-weight: 700;
+        }
+        .ai-quick-hint {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+        .ai-quick-body {
+            position: relative;
+            z-index: 1;
+        }
+        .ai-quick-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .ai-toggle-label {
+            font-size: 13px;
+            opacity: 0.95;
+        }
+        .ai-quick-setting {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 14px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .ai-quick-setting:hover { background: rgba(255,255,255,0.3); }
+
+        /* 开关样式 */
+        .switch-wrap {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 22px;
+            cursor: pointer;
+        }
+        .switch-wrap input { opacity: 0; width: 0; height: 0; }
+        .switch-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(255,255,255,0.3);
+            transition: .3s;
+            border-radius: 22px;
+        }
+        .switch-slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+        .switch-wrap input:checked + .switch-slider {
+            background-color: #22c55e;
+        }
+        .switch-wrap input:checked + .switch-slider:before {
+            transform: translateX(18px);
+        }
+
+        .ai-quick-api {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+            background: rgba(255,255,255,0.15);
+            padding: 10px 14px;
+            border-radius: 10px;
+            flex-wrap: wrap;
+        }
+        .ai-quick-api input {
+            flex: 1;
+            min-width: 200px;
+            padding: 7px 12px;
+            border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.1);
+            border-radius: 6px;
+            color: white;
+            font-size: 13px;
+            outline: none;
+        }
+        .ai-quick-api input::placeholder { color: rgba(255,255,255,0.6); }
+        .ai-quick-api input:focus { border-color: rgba(255,255,255,0.6); background: rgba(255,255,255,0.2); }
+        .ai-api-hint {
+            font-size: 12px;
+            opacity: 0.85;
+            white-space: nowrap;
+        }
+        .ai-api-hint a { color: #ffd700; text-decoration: underline; }
+
+        .ai-quick-btn {
+            width: 100%;
+            padding: 12px;
+            background: white;
+            color: #667eea;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .ai-quick-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .ai-quick-btn:active { transform: translateY(0); }
+
+        /* AI加载动画 */
+        .ai-loading-wrap {
+            text-align: center;
+            padding: 30px 20px;
+        }
+        .ai-loading-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            animation: aiPulse 1.5s ease-in-out infinite;
+        }
+        @keyframes aiPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+        }
+        .ai-loading-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 8px;
+        }
+        .ai-loading-step {
+            font-size: 14px;
+            color: #667eea;
+            margin-bottom: 16px;
+            font-weight: 500;
+            min-height: 20px;
+            transition: opacity 0.3s;
+        }
+        .ai-loading-info {
+            font-size: 13px;
+            color: #888;
+            line-height: 1.8;
+            margin-bottom: 20px;
+        }
+        .ai-loading-hint {
+            color: #f59e0b;
+            font-size: 12px;
+        }
+        .ai-loading-bar {
+            width: 100%;
+            max-width: 300px;
+            height: 6px;
+            background: #e8e8e8;
+            border-radius: 3px;
+            margin: 0 auto;
+            overflow: hidden;
+        }
+        .ai-loading-bar-inner {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2, #667eea);
+            background-size: 200% 100%;
+            border-radius: 3px;
+            animation: aiLoading 1.5s ease-in-out infinite;
+            width: 60%;
+        }
+        @keyframes aiLoading {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(500%); }
+        }
+
+        .ai-card {
+            background: linear-gradient(135deg, #f5f7ff 0%, #fff 50%);
+            border: 1px solid #d6deff;
+            border-radius: 14px;
+            padding: 20px;
+            margin-top: 16px;
+            box-shadow: 0 4px 20px rgba(102,126,234,0.12);
+        }
+        .ai-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            position: relative;
+        }
+        .ai-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .ai-subtitle { font-size: 12px; color: #888; }
+        .ai-close {
+            position: absolute;
+            right: 0;
+            top: 0;
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: #999;
+            cursor: pointer;
+            padding: 0 6px;
+        }
+        .ai-close:hover { color: #333; }
+        .ai-top-list { display: flex; flex-direction: column; gap: 10px; }
+        .ai-stock-item {
+            display: flex;
+            gap: 12px;
+            padding: 12px;
+            border-radius: 10px;
+            background: white;
+            border: 1px solid #eaecf5;
+            transition: box-shadow 0.2s;
+        }
+        .ai-stock-item:hover { box-shadow: 0 2px 12px rgba(102,126,234,0.15); }
+        .ai-stock-item.rank-1 { border-left: 4px solid #ff4757; background: linear-gradient(90deg, #fff5f5, white 40%); }
+        .ai-stock-item.rank-2 { border-left: 4px solid #ff6348; background: linear-gradient(90deg, #fff8f5, white 40%); }
+        .ai-stock-item.rank-3 { border-left: 4px solid #ffa502; background: linear-gradient(90deg, #fffbf3, white 40%); }
+        .ai-rank {
+            flex: 0 0 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #eef0ff;
+            color: #667eea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+        }
+        .ai-stock-item.rank-1 .ai-rank { background: #ff4757; color: white; }
+        .ai-stock-item.rank-2 .ai-rank { background: #ff6348; color: white; }
+        .ai-stock-item.rank-3 .ai-rank { background: #ffa502; color: white; }
+        .ai-stock-main { flex: 1; min-width: 0; }
+        .ai-stock-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .ai-stock-title .code { font-weight: 700; color: #333; font-size: 14px; }
+        .ai-stock-title .name { color: #555; font-size: 13px; }
+        .ai-stock-title .industry { font-size: 11px; color: #999; background: #f0f0f0; padding: 1px 6px; border-radius: 4px; }
+        .ai-score-tag {
+            margin-left: auto;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 2px 10px;
+            border-radius: 12px;
+        }
+        .ai-stock-price { font-size: 13px; margin: 4px 0; }
+        .ai-breakdown { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+        .bd-item {
+            font-size: 11px;
+            color: #667eea;
+            background: #eef0ff;
+            padding: 2px 8px;
+            border-radius: 10px;
+            white-space: nowrap;
+        }
+        .ai-reasons { font-size: 12px; color: #666; line-height: 1.6; margin-top: 4px; }
+        .ai-summary {
+            margin-top: 16px;
+            padding: 14px;
+            background: white;
+            border-radius: 10px;
+            border: 1px solid #eaecf5;
+            font-size: 13px;
+            line-height: 1.8;
+            color: #444;
+            white-space: pre-wrap;
+        }
+        .ai-strategy { margin-top: 12px; font-size: 12px; color: #999; }
+        .ai-strategy summary { cursor: pointer; color: #667eea; }
+        .ai-strategy div { margin-top: 8px; line-height: 1.8; color: #777; }
+
+        /* 大模型样式 */
+        .ai-card-llm {
+            background: linear-gradient(135deg, #fef3ff 0%, #fff 50%);
+            border-color: #e9c8ff;
+        }
+        .ai-badge-llm {
+            background: linear-gradient(135deg, #a855f7 0%, #6366f1 100%);
+        }
+        .ai-score-llm {
+            background: linear-gradient(135deg, #a855f7, #6366f1);
+        }
+        .ai-highlights {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .hl-item {
+            background: linear-gradient(135deg, #f3e8ff, #e0e7ff);
+            color: #7c3aed;
+            font-size: 12px;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+
+        /* 设置按钮和面板 */
+        .btn-ai-setting {
+            background: #f0f0f0;
+            color: #666;
+            border: none;
+            padding: 8px 10px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-ai-setting:hover { background: #e0e0e0; color: #333; }
+        .ai-setting-panel {
+            position: absolute;
+            right: 0;
+            top: 40px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+            border: 1px solid #eee;
+            width: 320px;
+            z-index: 1000;
+            overflow: hidden;
+        }
+        .ai-setting-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .ai-setting-header .ai-close {
+            color: rgba(255,255,255,0.8);
+            font-size: 16px;
+            padding: 0;
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+        .ai-setting-header .ai-close:hover { color: white; }
+        .ai-setting-body {
+            padding: 16px;
+        }
+        .ai-setting-toggle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #333;
+            font-weight: 500;
+        }
+        .ai-setting-toggle input { cursor: pointer; }
+        .ai-setting-row {
+            margin-top: 12px;
+        }
+        .ai-setting-row label {
+            display: block;
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+        .ai-setting-row input {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+        .ai-setting-row input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .sort-controls {
+            position: relative;
+        }
+
+        /* 平台快捷选择按钮 */
+        .ai-platform-presets { margin-bottom: 14px; }
+        .platform-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+        .platform-btn {
+            padding: 5px 12px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 16px;
+            font-size: 12px;
+            color: #666;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .platform-btn:hover { border-color: #667eea; color: #667eea; }
+        .platform-btn.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border-color: transparent;
+        }
+
+        @media (max-width: 768px) {
+            .ai-score-tag { margin-left: 0; }
+            .ai-breakdown { gap: 4px; }
+            .bd-item { font-size: 10px; padding: 1px 6px; }
+            .ai-setting-panel { width: 280px; }
+            .ai-quick-panel { padding: 14px 16px; }
+            .ai-quick-title { font-size: 16px; }
+            .ai-quick-hint { font-size: 12px; }
+            .ai-quick-btn { font-size: 15px; padding: 10px; }
+            .ai-loading-title { font-size: 17px; }
+        }
+
+        .copy-toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 99999;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        .copy-toast.show { opacity: 1; }
+
+        body.landscape-mode {
+            overflow: hidden;
+        }
+        body.landscape-mode .container {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(90deg);
+            transform-origin: center center;
+            width: 100vh;
+            height: 100vw;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 0;
+        }
+        body.landscape-mode::-webkit-scrollbar {
+            display: none;
+        }
+        body.landscape-mode .header {
+            padding: 10px 16px;
+        }
+        body.landscape-mode .header h1 {
+            font-size: 18px;
+        }
+        body.landscape-mode .header .info {
+            font-size: 11px;
+        }
+        body.landscape-mode .control-panel {
+            padding: 10px 16px;
+        }
+        body.landscape-mode .stock-card {
+            padding: 12px;
+        }
+        body.landscape-mode .stock-header {
+            margin-bottom: 8px;
+        }
+        body.landscape-mode .stock-metrics {
+            margin-bottom: 10px;
+            gap: 8px;
+        }
+        body.landscape-mode .metric .label {
+            font-size: 11px;
+        }
+        body.landscape-mode .metric .value {
+            font-size: 13px;
+        }
+        body.landscape-mode .chart-container .chart-title {
+            padding: 4px 8px;
+            font-size: 11px;
+        }
+        body.landscape-mode .chart-plot {
+            height: 180px;
+        }
+
+        .landscape-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+        }
+        .landscape-modal.show { display: flex; }
+
+        .landscape-modal-content {
+            width: 95vw;
+            height: 90vh;
+            background: white;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .landscape-header {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            border-bottom: 1px solid #eee;
+            flex-shrink: 0;
+        }
+        .landscape-title {
+            font-size: 16px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        .landscape-tabs {
+            display: flex;
+            gap: 4px;
+            margin: 0 auto;
+            background: #f0f2f5;
+            padding: 4px;
+            border-radius: 8px;
+        }
+        .landscape-tab {
+            padding: 6px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+            transition: all 0.2s;
+        }
+        .landscape-tab.active {
+            background: white;
+            color: #667eea;
+            font-weight: 500;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .landscape-close {
+            background: #f0f2f5;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #666;
+            flex-shrink: 0;
+        }
+        .landscape-close:hover { background: #e8eaed; }
+
+        .landscape-chart-wrap {
+            flex: 1;
+            padding: 10px;
+            overflow: hidden;
+        }
+        .landscape-chart {
+            width: 100%;
+            height: 100%;
+        }
+
+        .landscape-tip {
+            text-align: center;
+            padding: 8px;
+            font-size: 12px;
+            color: #999;
+            background: #fafafa;
+            border-top: 1px solid #eee;
+            flex-shrink: 0;
+        }
+
+        @media (orientation: landscape) {
+            .landscape-modal-content {
+                width: 98vw;
+                height: 95vh;
+            }
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+        .spinner {
+            display: inline-block;
+            width: 32px;
+            height: 32px;
+            border: 3px solid #f0f3ff;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 12px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 20px;
+            background: #f0f2f5;
+            padding: 4px;
+            border-radius: 8px;
+            width: fit-content;
+        }
+        .tab {
+            padding: 8px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #666;
+            transition: all 0.2s;
+        }
+        .tab.active {
+            background: white;
+            color: #667eea;
+            font-weight: 500;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .query-input {
+            position: relative;
+        }
+        .query-input input {
+            padding-right: 100px;
+        }
+        .query-input .suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            margin-top: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 100;
+            display: none;
+        }
+        .query-input .suggestions.show { display: block; }
+        .suggestion-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+        .suggestion-item:hover { background: #f5f6fa; }
+        .suggestion-item .keyword { color: #667eea; font-weight: 500; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <h1>📈 智能选股系统</h1>
+                <div class="info">沪深主板 · {{ total_stocks }} 只股票 · 数据日期: {{ latest_date }}</div>
+            </div>
+            <div class="header-right">
+                <button class="landscape-toggle-btn" onclick="toggleGlobalLandscape()" id="landscapeToggleBtn">
+                    📱 横屏模式
+                </button>
+                <button class="refresh-btn" id="refreshBtn" onclick="refreshData()">
+                    🔄 强制刷新数据
+                </button>
+                <a class="download-btn" href="/static/stock_screener_local.tar.gz" download="stock_screener_local.tar.gz">
+                    📥 下载项目代码
+                </a>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('preset', this)">预设策略</div>
+                <div class="tab" onclick="switchTab('natural', this)">自然语言</div>
+            </div>
+
+            <div id="preset-panel">
+                <div class="control-row">
+                    <div class="control-item">
+                        <label>选股策略</label>
+                        <select id="presetSelect" onchange="runScreen()">
+                            {% for key, preset in presets.items() %}
+                            <option value="{{ key }}">{{ key }} - {{ preset.description }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="control-item">
+                        <label>行业筛选</label>
+                        <select id="industrySelect" onchange="runScreen()">
+                            <option value="">全部行业</option>
+                            {% for ind in industries %}
+                            <option value="{{ ind }}">{{ ind }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="control-item" style="flex: 0 0 auto;">
+                        <button class="btn-primary" onclick="runScreen()" id="screenBtn">
+                            🔍 开始选股
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="natural-panel" style="display: none;">
+                <div class="control-row">
+                    <div class="control-item query-input">
+                        <label>用自然语言描述选股条件</label>
+                        <input type="text" id="nlQuery" placeholder="例如：超跌反弹的股票、强势突破的股票..."
+                               oninput="showSuggestions(this.value)"
+                               onkeydown="if(event.key==='Enter') runScreen()">
+                        <div class="suggestions" id="suggestions"></div>
+                    </div>
+                    <div class="control-item" style="flex: 0 0 auto;">
+                        <button class="btn-primary" onclick="runScreen()">
+                            🔍 选股
+                        </button>
+                    </div>
+                </div>
+                <div style="font-size: 12px; color: #999; margin-top: 8px;">
+                    💡 试试输入：超跌反弹、强势突破、低位横盘、涨停回踩
+                </div>
+            </div>
+
+            <div class="conditions-bar" id="conditionsBar" style="display: none;"></div>
+        </div>
+
+        <div class="ai-quick-panel" id="aiQuickPanel" style="display: none;">
+            <div class="ai-quick-header">
+                <span class="ai-quick-title">🤖 AI智能精选</span>
+                <span class="ai-quick-hint" id="aiQuickHint">从筛选结果中精选潜力Top6</span>
+            </div>
+            <div class="ai-quick-body">
+                <div class="ai-quick-toggle">
+                    <label class="switch-wrap">
+                        <input type="checkbox" id="quickUseLlm" onchange="onQuickUseLlmChange(this.checked)">
+                        <span class="switch-slider"></span>
+                    </label>
+                    <span class="ai-toggle-label">大模型精选（更智能，消耗token）</span>
+                    <button class="ai-quick-setting" onclick="toggleAiSetting()">⚙️ 设置</button>
+                </div>
+                <div class="ai-quick-api" id="quickApiRow" style="display: none;">
+                    <input type="password" id="quickApiKey" placeholder="在此粘贴 DeepSeek API Key，按回车生效"
+                           onkeydown="if(event.key==='Enter'){_aiConfig.api_key=this.value; saveAiConfig(); this.blur(); showToast('API Key 已保存');}">
+                    <span class="ai-api-hint">没有？<a href="https://platform.deepseek.com/api_keys" target="_blank">点此申请</a></span>
+                </div>
+                <button class="ai-quick-btn" onclick="runAiAnalysis()" id="aiQuickBtn">
+                    🧠 AI精选潜力Top6
+                </button>
+            </div>
+        </div>
+
+        <div id="resultsArea">
+            <div class="empty-state">
+                <div class="icon">📊</div>
+                <div class="text">选择策略后点击「开始选股」查看结果</div>
+            </div>
+        </div>
+        <div id="aiAnalysisArea" style="display: none;"></div>
+    </div>
+
+    <script>
+        let currentTab = 'preset';
+        let currentResults = [];
+        let _chartDataCache = {};
+
+        const suggestionKeywords = [
+            { kw: '超跌反弹', desc: 'RSI超卖 + 低位 + 跌幅足够' },
+            { kw: '强势突破', desc: '均线多头 + 创新高 + 放量' },
+            { kw: '低位横盘', desc: '低位震荡 + 缩量 + 等待突破' },
+            { kw: '涨停回踩', desc: '近期涨停后回调到支撑位' },
+        ];
+
+        function switchTab(tab, el) {
+            currentTab = tab;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById('preset-panel').style.display = tab === 'preset' ? 'block' : 'none';
+            document.getElementById('natural-panel').style.display = tab === 'natural' ? 'block' : 'none';
+        }
+
+        function showSuggestions(val) {
+            const box = document.getElementById('suggestions');
+            if (!val.trim()) { box.classList.remove('show'); return; }
+
+            const matches = suggestionKeywords.filter(s => s.kw.includes(val) || s.desc.includes(val));
+            if (matches.length === 0) { box.classList.remove('show'); return; }
+
+            box.innerHTML = matches.map(m => `
+                <div class="suggestion-item" onclick="pickSuggestion('${m.kw}')">
+                    <span class="keyword">${m.kw}</span> - ${m.desc}
+                </div>
+            `).join('');
+            box.classList.add('show');
+        }
+
+        function pickSuggestion(kw) {
+            document.getElementById('nlQuery').value = kw;
+            document.getElementById('suggestions').classList.remove('show');
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.query-input')) {
+                document.getElementById('suggestions').classList.remove('show');
+            }
+        });
+
+        async function runScreen(page = 1) {
+            const btn = document.getElementById('screenBtn');
+            const resultsArea = document.getElementById('resultsArea');
+
+            resultsArea.innerHTML = `
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <div>正在选股...</div>
+                </div>
+            `;
+
+            let payload = {};
+            if (currentTab === 'preset') {
+                payload.preset = document.getElementById('presetSelect').value;
+            } else {
+                payload.query = document.getElementById('nlQuery').value;
+            }
+            payload.industry = document.getElementById('industrySelect').value;
+            payload.page = page;
+            payload.page_size = 20;
+            _lastPayload = payload;
+
+            try {
+                const resp = await fetch('/api/screen', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await resp.json();
+
+                if (data.success) {
+                    currentResults = data.results;
+                    _currentPage = data.page || 1;
+                    _totalPages = data.total_pages || 1;
+                    renderResults(data);
+                    renderConditions(data.conditions, data.preset);
+                }
+            } catch (e) {
+                resultsArea.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><div class="text">加载失败: ${e.message}</div></div>`;
+            }
+        }
+
+        function goToPage(page) {
+            if (page < 1 || page > _totalPages) return;
+            runScreen(page);
+        }
+
+        let _allResultCodes = [];
+        let _lastPayload = {};
+        let _currentPage = 1;
+        let _totalPages = 1;
+        let _aiConfig = {
+            use_llm: false,
+            api_key: '',
+            base_url: 'https://api.deepseek.com',
+            model: 'deepseek-chat',
+        };
+
+        function loadAiConfig() {
+            try {
+                const saved = localStorage.getItem('ai_config');
+                if (saved) {
+                    _aiConfig = Object.assign(_aiConfig, JSON.parse(saved));
+                }
+            } catch(e) {}
+        }
+
+        function saveAiConfig() {
+            try {
+                localStorage.setItem('ai_config', JSON.stringify(_aiConfig));
+            } catch(e) {}
+        }
+
+        function toggleAiSetting() {
+            const panel = document.getElementById('aiSettingPanel');
+            if (!panel) {
+                // 创建设置面板
+                const div = document.createElement('div');
+                div.id = 'aiSettingPanel';
+                div.className = 'ai-setting-panel';
+                div.innerHTML = `
+                    <div class="ai-setting-header">
+                        <span>🤖 大模型设置</span>
+                        <button class="ai-close" onclick="toggleAiSetting()">✕</button>
+                    </div>
+                    <div class="ai-setting-body">
+                        <div class="ai-platform-presets">
+                            <label style="font-size:12px;color:#666;margin-bottom:6px;display:block;">快捷选择平台</label>
+                            <div class="platform-btns">
+                                <button type="button" class="platform-btn active" onclick="setPlatform('deepseek', this)">DeepSeek</button>
+                                <button type="button" class="platform-btn" onclick="setPlatform('openai', this)">OpenAI</button>
+                                <button type="button" class="platform-btn" onclick="setPlatform('qwen', this)">通义千问</button>
+                                <button type="button" class="platform-btn" onclick="setPlatform('custom', this)">自定义</button>
+                            </div>
+                        </div>
+
+                        <label class="ai-setting-toggle">
+                            <input type="checkbox" id="aiUseLlm" onchange="_aiConfig.use_llm=this.checked; saveAiConfig()">
+                            <span>启用大模型分析（更智能）</span>
+                        </label>
+                        <div style="font-size:11px;color:#999;margin:4px 0 12px;">开启后将调用大模型对筛选结果进行二次精选</div>
+
+                        <div class="ai-setting-row">
+                            <label>API Key <span style="color:#ff6b6b;">*</span></label>
+                            <input type="password" id="aiApiKey" placeholder="sk-...（在此粘贴你的API Key）" oninput="_aiConfig.api_key=this.value; saveAiConfig()">
+                            <div style="font-size:11px;color:#aaa;margin-top:3px;">
+                                DeepSeek: <a href="https://platform.deepseek.com/api_keys" target="_blank" style="color:#667eea;">点击申请API Key</a>
+                            </div>
+                        </div>
+                        <div class="ai-setting-row">
+                            <label>接口地址 (Base URL)</label>
+                            <input type="text" id="aiBaseUrl" placeholder="https://api.deepseek.com" oninput="_aiConfig.base_url=this.value; saveAiConfig()">
+                        </div>
+                        <div class="ai-setting-row">
+                            <label>模型名称</label>
+                            <input type="text" id="aiModel" placeholder="deepseek-chat" oninput="_aiConfig.model=this.value; saveAiConfig()">
+                            <div style="font-size:11px;color:#aaa;margin-top:3px;">推荐：deepseek-chat（快速）或 deepseek-reasoner（深度思考）</div>
+                        </div>
+                        <div style="font-size:11px;color:#aaa;margin-top:8px;line-height:1.6;">
+                            💡 配置保存在本地浏览器，不会上传<br>
+                            充值10元约可用几百次，分析一次约0.01元
+                        </div>
+                    </div>
+                `;
+                document.querySelector('.results-summary .sort-controls').appendChild(div);
+
+                // 回填值
+                document.getElementById('aiUseLlm').checked = _aiConfig.use_llm;
+                document.getElementById('aiApiKey').value = _aiConfig.api_key || '';
+                document.getElementById('aiBaseUrl').value = _aiConfig.base_url || '';
+                document.getElementById('aiModel').value = _aiConfig.model || '';
+            } else {
+                panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+            }
+        }
+
+        const PLATFORM_PRESETS = {
+            deepseek: { base_url: 'https://api.deepseek.com', model: 'deepseek-chat' },
+            openai: { base_url: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+            qwen: { base_url: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
+            custom: { base_url: '', model: '' },
+        };
+
+        function setPlatform(name, btn) {
+            const preset = PLATFORM_PRESETS[name] || {};
+            if (preset.base_url !== undefined) {
+                _aiConfig.base_url = preset.base_url;
+                const el = document.getElementById('aiBaseUrl');
+                if (el) el.value = preset.base_url;
+            }
+            if (preset.model !== undefined) {
+                _aiConfig.model = preset.model;
+                const el = document.getElementById('aiModel');
+                if (el) el.value = preset.model;
+            }
+            saveAiConfig();
+
+            // 高亮当前按钮
+            document.querySelectorAll('.platform-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+        }
+
+        function onQuickUseLlmChange(checked) {
+            _aiConfig.use_llm = checked;
+            saveAiConfig();
+            const apiRow = document.getElementById('quickApiRow');
+            if (apiRow) apiRow.style.display = checked ? 'flex' : 'none';
+
+            // 同步设置面板的checkbox
+            const cb = document.getElementById('aiUseLlm');
+            if (cb) cb.checked = checked;
+        }
+
+        function updateAiQuickPanel() {
+            const panel = document.getElementById('aiQuickPanel');
+            if (!panel) return;
+            panel.style.display = _allResultCodes.length > 0 ? 'block' : 'none';
+
+            const hint = document.getElementById('aiQuickHint');
+            if (hint) {
+                hint.textContent = `从 ${_allResultCodes.length} 只筛选结果中精选潜力Top6`;
+            }
+
+            const cb = document.getElementById('quickUseLlm');
+            if (cb) cb.checked = _aiConfig.use_llm;
+
+            const apiRow = document.getElementById('quickApiRow');
+            if (apiRow) apiRow.style.display = _aiConfig.use_llm ? 'flex' : 'none';
+
+            const apiInput = document.getElementById('quickApiKey');
+            if (apiInput && !apiInput.value) apiInput.value = _aiConfig.api_key || '';
+        }
+
+        async function runAiAnalysis() {
+            const aiArea = document.getElementById('aiAnalysisArea');
+            if (!aiArea) return;
+
+            if (_allResultCodes.length === 0) {
+                showToast('请先选股再进行AI分析');
+                return;
+            }
+
+            const useLlm = _aiConfig.use_llm && _aiConfig.api_key;
+
+            if (_aiConfig.use_llm && !_aiConfig.api_key) {
+                showToast('请先在设置中填写 API Key');
+                return;
+            }
+
+            aiArea.style.display = 'block';
+            aiArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            const steps = useLlm
+                ? ['正在准备数据...', '正在发送给大模型分析...', '大模型思考中...', '精选结果即将出炉...']
+                : ['正在计算多因子评分...', '正在排序精选Top6...', '分析结果即将出炉...'];
+
+            let stepIdx = 0;
+            const stepInterval = setInterval(() => {
+                stepIdx = (stepIdx + 1) % steps.length;
+                const el = document.getElementById('aiStepText');
+                if (el) el.textContent = steps[stepIdx];
+            }, 1500);
+
+            aiArea.innerHTML = `
+                <div class="ai-card ${useLlm ? 'ai-card-llm' : ''}">
+                    <div class="ai-loading-wrap">
+                        <div class="ai-loading-icon">${useLlm ? '🧠' : '⚙️'}</div>
+                        <div class="ai-loading-title">
+                            ${useLlm ? '大模型智能精选中' : 'AI多因子评分中'}
+                        </div>
+                        <div class="ai-loading-step" id="aiStepText">${steps[0]}</div>
+                        <div class="ai-loading-info">
+                            正在从 <b>${_allResultCodes.length}</b> 只筛选结果中精选 <b>Top6</b>
+                            ${useLlm ? '<br><span class="ai-loading-hint">大模型分析约需10-30秒，请耐心等待</span>' : ''}
+                        </div>
+                        <div class="ai-loading-bar">
+                            <div class="ai-loading-bar-inner"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            try {
+                const payload = Object.assign({}, _lastPayload, {
+                    use_llm: !!useLlm,
+                    api_key: _aiConfig.api_key,
+                    base_url: _aiConfig.base_url,
+                    model: _aiConfig.model,
+                });
+
+                const resp = await fetch('/api/ai_top', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const data = await resp.json();
+
+                clearInterval(stepInterval);
+
+                if (data.success && data.analysis) {
+                    renderAiAnalysis(data.analysis);
+                } else {
+                    aiArea.innerHTML = `<div class="ai-card"><div class="empty-state"><div class="icon">⚠️</div><div class="text">${data.error || '分析失败'}</div></div></div>`;
+                }
+            } catch (e) {
+                clearInterval(stepInterval);
+                aiArea.innerHTML = `<div class="ai-card"><div class="empty-state"><div class="icon">⚠️</div><div class="text">分析失败: ${e.message}</div></div></div>`;
+            }
+        }
+
+        function renderAiAnalysis(analysis) {
+            const aiArea = document.getElementById('aiAnalysisArea');
+            const top = analysis.top_stocks || [];
+            const isLlm = analysis.use_llm === true;
+
+            if (top.length === 0) {
+                aiArea.innerHTML = `
+                    <div class="ai-card">
+                        <div class="empty-state"><div class="icon">🤖</div><div class="text">${(analysis.summary || '').replace(/\n/g, '<br>')}</div></div>
+                    </div>
+                `;
+                return;
+            }
+
+            const badgeText = isLlm ? '🧠 大模型精选' : '🤖 AI智能分析';
+            const subtitleText = isLlm
+                ? `大模型 ${analysis.model || ''} · 从${analysis.total_analyzed}只中精选Top${top.length}`
+                : `多因子综合评分 · 共分析${analysis.total_analyzed}只 · 精选Top${top.length}`;
+
+            let highlightsHtml = '';
+            if (isLlm && analysis.llm_highlights && analysis.llm_highlights.length) {
+                highlightsHtml = `
+                    <div class="ai-highlights">
+                        ${analysis.llm_highlights.map(h => `<span class="hl-item">✨ ${h}</span>`).join('')}
+                    </div>
+                `;
+            }
+
+            let html = `
+                <div class="ai-card ${isLlm ? 'ai-card-llm' : ''}">
+                    <div class="ai-header">
+                        <span class="ai-badge ${isLlm ? 'ai-badge-llm' : ''}">${badgeText}</span>
+                        <span class="ai-subtitle">${subtitleText}</span>
+                        <button class="ai-close" onclick="document.getElementById('aiAnalysisArea').style.display='none'">✕</button>
+                    </div>
+                    ${highlightsHtml}
+                    <div class="ai-top-list">
+            `;
+
+            top.forEach((s, idx) => {
+                const rank = idx + 1;
+                const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
+                const isUp = (s.pct_chg || 0) >= 0;
+                const pctClass = isUp ? 'price-up' : 'price-down';
+                const pctSign = isUp ? '+' : '';
+                const breakdown = s.ai_breakdown || {};
+
+                let breakdownHtml = '';
+                if (!isLlm) {
+                    breakdownHtml = `
+                        <div class="ai-breakdown">
+                            <span class="bd-item">低位反弹 ${breakdown['低位反弹'] || 0}</span>
+                            <span class="bd-item">量能配合 ${breakdown['量能配合'] || 0}</span>
+                            <span class="bd-item">涨停基因 ${breakdown['涨停基因'] || 0}</span>
+                            <span class="bd-item">趋势动能 ${breakdown['趋势动能'] || 0}</span>
+                            <span class="bd-item">振幅健康 ${breakdown['振幅健康'] || 0}</span>
+                        </div>
+                    `;
+                }
+
+                const scoreText = isLlm ? `大模型推荐 #${rank}` : `综合评分 ${s.ai_score}`;
+
+                html += `
+                    <div class="ai-stock-item ${rankClass}">
+                        <div class="ai-rank">${rank}</div>
+                        <div class="ai-stock-main">
+                            <div class="ai-stock-title">
+                                <span class="code">${s.ts_code}</span>
+                                <span class="name">${s.name || '-'}</span>
+                                <span class="industry">${s.industry || '-'}</span>
+                                <span class="ai-score-tag ${isLlm ? 'ai-score-llm' : ''}">${scoreText}</span>
+                            </div>
+                            <div class="ai-stock-price">
+                                <span class="${pctClass}">${s.close != null ? s.close.toFixed(2) : '-'}（${pctSign}${s.pct_chg != null ? s.pct_chg.toFixed(2) : '-'}%）</span>
+                            </div>
+                            ${breakdownHtml}
+                            ${s.ai_reasons && s.ai_reasons.length ? `<div class="ai-reasons">💡 ${s.ai_reasons.join('；')}</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+
+            const summaryText = isLlm ? (analysis.llm_summary || analysis.summary || '') : (analysis.summary || '');
+            const strategyLabel = isLlm ? '查看选股策略说明' : '查看评分策略说明';
+            const strategyText = isLlm
+                ? '大模型基于以下维度综合研判：\n① 位置优势：20日位置低、RSI低，反弹空间大\n② 量能配合：量比1.0~2.5温和放量为佳\n③ 涨停基因：60日涨停次数多，股性活跃\n④ 趋势动能：20日温和上行+当日收阳最佳\n⑤ 振幅健康：40日振幅10%~40%波动健康'
+                : (analysis.strategy || '');
+
+            html += `
+                    </div>
+                    <div class="ai-summary">${summaryText.replace(/\n/g, '<br>')}</div>
+                    <details class="ai-strategy">
+                        <summary>${strategyLabel}</summary>
+                        <div>${strategyText.replace(/\n/g, '<br>')}</div>
+                    </details>
+                </div>
+            `;
+
+            aiArea.innerHTML = html;
+        }
+
+        function copySingleCode(code, btn) {
+            const text = code;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showCopyToast(`已复制: ${code}`);
+                    if (btn) {
+                        btn.classList.add('copied');
+                        const origText = btn.innerHTML;
+                        btn.innerHTML = '✅ 已复制';
+                        setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = origText; }, 1500);
+                    }
+                }).catch(() => fallbackCopy(text, code));
+            } else {
+                fallbackCopy(text, code);
+            }
+        }
+
+        function copyAllCodes() {
+            if (_allResultCodes.length === 0) {
+                showCopyToast('没有可复制的股票代码');
+                return;
+            }
+            const text = _allResultCodes.join(',');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showCopyToast(`已复制 ${_allResultCodes.length} 个股票代码`);
+                }).catch(() => fallbackCopy(text, `已复制 ${_allResultCodes.length} 个股票代码`));
+            } else {
+                fallbackCopy(text, `已复制 ${_allResultCodes.length} 个股票代码`);
+            }
+        }
+
+        function fallbackCopy(text, msg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); showCopyToast(msg); } catch(e) {}
+            document.body.removeChild(ta);
+        }
+
+        let copyToastTimer = null;
+        function showCopyToast(msg) {
+            let toast = document.getElementById('copyToast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'copyToast';
+                toast.className = 'copy-toast';
+                document.body.appendChild(toast);
+            }
+            toast.textContent = msg;
+            toast.classList.add('show');
+            clearTimeout(copyToastTimer);
+            copyToastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        function renderConditions(conditions, presetName) {
+            const bar = document.getElementById('conditionsBar');
+            if (!conditions || conditions.length === 0) {
+                bar.style.display = 'none';
+                return;
+            }
+            bar.style.display = 'flex';
+            bar.innerHTML = `<span style="font-size: 13px; color: #666; margin-right: 4px; padding-top: 4px;">筛选条件${presetName ? '（' + presetName + '）' : ''}:</span>` +
+                conditions.map(c => `
+                    <span class="condition-tag">
+                        ${c.label || c.field}
+                        <span class="count">${c.pass_count || 0}只</span>
+                    </span>
+                `).join('');
+        }
+
+        function renderResults(data) {
+            const area = document.getElementById('resultsArea');
+            const stocks = data.results;
+
+            _allResultCodes = stocks.map(s => s.ts_code);
+            updateAiQuickPanel();
+
+            if (stocks.length === 0) {
+                area.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">🔍</div>
+                        <div class="text">没有找到符合条件的股票</div>
+                    </div>
+                `;
+                return;
+            }
+
+            const page = data.page || 1;
+            const totalPages = data.total_pages || 1;
+            const pageSize = data.page_size || 20;
+            const start = (page - 1) * pageSize + 1;
+            const end = Math.min(start + pageSize - 1, data.total);
+
+            let html = `
+                <div class="results-summary">
+                    <div>共找到 <span class="count">${data.total}</span> 只符合条件的股票（第${page}/${totalPages}页，展示第${start}-${end}只）</div>
+                    <div class="sort-controls">
+                        排序:
+                        <select id="sortSelect" onchange="sortResults()">
+                            <option value="rsi6|asc">RSI6 从低到高</option>
+                            <option value="rsi6|desc">RSI6 从高到低</option>
+                            <option value="pct_20d|asc">20日跌幅 从大到小</option>
+                            <option value="pct_20d|desc">20日涨幅 从大到小</option>
+                            <option value="amp_40d|desc">40日振幅 从大到小</option>
+                            <option value="position_20d|asc">20日位置 从低到高</option>
+                            <option value="vol_ratio_5|asc">量比 从低到高</option>
+                        </select>
+                        <button class="copy-btn" onclick="copyAllCodes()">📋 复制全部代码</button>
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <button class="btn-ai" onclick="runAiAnalysis()">🤖 AI智能分析Top6</button>
+                            <button class="btn-ai-setting" onclick="toggleAiSetting()" title="大模型设置">⚙️</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            stocks.forEach((stock, idx) => {
+                const isUp = stock.pct_chg >= 0;
+                const pctClass = isUp ? 'price-up' : 'price-down';
+                const pctSign = isUp ? '+' : '';
+
+                html += `
+                    <div class="stock-card" id="stock-${stock.ts_code.replace('.', '_')}">
+                        <div class="stock-header">
+                            <div class="stock-title">
+                                <span class="code">${stock.ts_code}</span>
+                                <span class="name">${stock.name || '-'}</span>
+                                <span class="industry">${stock.industry || '-'}</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <button class="copy-btn-small" onclick="copySingleCode('${stock.ts_code}', this)">📋 复制</button>
+                                <button class="landscape-btn" onclick="openLandscapeView('${stock.ts_code}', '${stock.name || ''}')">
+                                    📱 横屏查看
+                                </button>
+                                <div class="stock-price">
+                                    <span class="price ${pctClass}">${stock.close?.toFixed(2) || '-'}</span>
+                                    <span class="pct ${pctClass}">${pctSign}${stock.pct_chg?.toFixed(2) || '-'}%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="stock-metrics">
+                            <div class="metric">
+                                <div class="label">RSI6</div>
+                                <div class="value">${stock.rsi6?.toFixed(1) || '-'}</div>
+                            </div>
+                            <div class="metric">
+                                <div class="label">20日位置</div>
+                                <div class="value">${stock.position_20d?.toFixed(1) || '-'}%</div>
+                            </div>
+                            <div class="metric">
+                                <div class="label">20日涨跌</div>
+                                <div class="value ${stock.pct_20d < 0 ? 'price-down' : 'price-up'}">${stock.pct_20d ? (stock.pct_20d > 0 ? '+' : '') + stock.pct_20d.toFixed(2) + '%' : '-'}</div>
+                            </div>
+                            <div class="metric">
+                                <div class="label">40日振幅</div>
+                                <div class="value">${stock.amp_40d?.toFixed(1) || '-'}%</div>
+                            </div>
+                            <div class="metric">
+                                <div class="label">量比(5日)</div>
+                                <div class="value">${stock.vol_ratio_5?.toFixed(2) || '-'}</div>
+                            </div>
+                            <div class="metric">
+                                <div class="label">60日涨停数</div>
+                                <div class="value">${stock.limit_count_60d ?? '-'}</div>
+                            </div>
+                        </div>
+                        <div class="chart-card">
+                            <div class="chart-tabs">
+                                <div class="chart-tab active" id="tab-daily-${idx}" onclick="switchChartTab(${idx}, 'daily', this)">日线图（40日）</div>
+                                <div class="chart-tab" id="tab-weekly-${idx}" onclick="switchChartTab(${idx}, 'weekly', this)">周线图（40周）</div>
+                                <div class="chart-tab" id="tab-monthly-${idx}" onclick="switchChartTab(${idx}, 'monthly', this)">月线图（40月）</div>
+                            </div>
+                            <div class="chart-plot-wrap">
+                                <div id="chart-daily-${idx}" class="chart-plot active"></div>
+                                <div id="chart-weekly-${idx}" class="chart-plot"></div>
+                                <div id="chart-monthly-${idx}" class="chart-plot"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            if (totalPages > 1) {
+                html += `
+                    <div class="pagination">
+                        <button class="page-btn" onclick="goToPage(${page - 1})" ${page <= 1 ? 'disabled' : ''}>
+                            ⬅️ 上一页
+                        </button>
+                        <div class="page-numbers">
+                `;
+
+                for (let i = 1; i <= totalPages; i++) {
+                    if (i === 1 || i === totalPages || (i >= page - 1 && i <= page + 1)) {
+                        html += `
+                            <button class="page-num ${i === page ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>
+                        `;
+                    } else if (i === page - 2 || i === page + 2) {
+                        html += `<span class="page-dots">...</span>`;
+                    }
+                }
+
+                html += `
+                        </div>
+                        <button class="page-btn" onclick="goToPage(${page + 1})" ${page >= totalPages ? 'disabled' : ''}>
+                            下一页 ➡️
+                        </button>
+                    </div>
+                `;
+            }
+
+            area.innerHTML = html;
+
+            stocks.forEach((stock, idx) => {
+                loadStockCharts(stock.ts_code, idx);
+            });
+        }
+
+        const EMA_COLORS = {
+            '12': '#FF6B6B',
+            '20': '#4ECDC4',
+            '30': '#45B7D1',
+            '50': '#96CEB4',
+            '70': '#FFEAA7',
+        };
+
+        function buildKlineTraces(chartData) {
+            const traces = [];
+            traces.push({
+                type: 'candlestick',
+                x: chartData.x,
+                open: chartData.open,
+                high: chartData.high,
+                low: chartData.low,
+                close: chartData.close,
+                name: 'K线',
+                increasing: { line: { color: '#ef232a' }, fillcolor: '#ef232a' },
+                decreasing: { line: { color: '#14b143' }, fillcolor: '#14b143' },
+                opacity: 0.9,
+                showlegend: false,
+                hoverinfo: 'none',
+            });
+            if (chartData.emas) {
+                for (const [period, values] of Object.entries(chartData.emas)) {
+                    traces.push({
+                        type: 'scatter',
+                        mode: 'lines',
+                        x: chartData.x,
+                        y: values,
+                        name: 'EMA' + period,
+                        line: { color: EMA_COLORS[period] || '#888', width: 1.2 },
+                        opacity: 0.9,
+                    });
+                }
+            }
+            return traces;
+        }
+
+        function buildKlineLayout(title) {
+            return {
+                title: { text: title, font: { size: 12 } },
+                height: 420,
+                margin: { l: 10, r: 10, t: 30, b: 10 },
+                xaxis: {
+                    rangeslider: { visible: false },
+                    type: 'date',
+                    tickfont: { size: 9 },
+                    gridcolor: '#f0f0f0',
+                    gridwidth: 0.5,
+                    zeroline: false,
+                    fixedrange: true,
+                },
+                yaxis: {
+                    tickfont: { size: 9 },
+                    gridcolor: '#f0f0f0',
+                    gridwidth: 0.5,
+                    zeroline: false,
+                    fixedrange: true,
+                },
+                legend: {
+                    orientation: 'h',
+                    yanchor: 'bottom',
+                    y: 1.02,
+                    xanchor: 'right',
+                    x: 1,
+                    font: { size: 9 },
+                },
+                hovermode: false,
+                plot_bgcolor: 'white',
+                paper_bgcolor: 'white',
+            };
+        }
+
+        async function loadStockCharts(ts_code, idx) {
+            try {
+                const resp = await fetch('/api/stock/' + ts_code);
+                const data = await resp.json();
+                if (data.success && data.charts) {
+                    _chartDataCache[idx] = data.charts;
+                    const config = {
+                        responsive: true,
+                        displayModeBar: false,
+                        scrollZoom: false,
+                        doubleClick: false,
+                        showAxisDragHandles: false,
+                        showAxisRangeEntryBoxes: false,
+                        dragMode: 'none',
+                    };
+                    const types = ['daily', 'weekly', 'monthly'];
+                    const titles = { daily: '日线图（40日）', weekly: '周线图（40周）', monthly: '月线图（40月）' };
+                    types.forEach(type => {
+                        if (data.charts[type]) {
+                            const traces = buildKlineTraces(data.charts[type]);
+                            const layout = buildKlineLayout(titles[type]);
+                            Plotly.newPlot('chart-' + type + '-' + idx, traces, layout, config);
+                            bindCandleClick('chart-' + type + '-' + idx, data.charts[type]);
+                        }
+                    });
+                }
+            } catch (e) {
+                console.error('加载图表失败:', e);
+            }
+        }
+
+        function switchChartTab(idx, type, tabEl) {
+            document.querySelectorAll('#tab-daily-' + idx + ', #tab-weekly-' + idx + ', #tab-monthly-' + idx).forEach(t => {
+                t.classList.remove('active');
+            });
+            tabEl.classList.add('active');
+
+            ['daily', 'weekly', 'monthly'].forEach(t => {
+                const el = document.getElementById('chart-' + t + '-' + idx);
+                if (el) {
+                    if (t === type) {
+                        el.classList.add('active');
+                        setTimeout(() => {
+                            Plotly.Plots.resize(el);
+                        }, 50);
+                    } else {
+                        el.classList.remove('active');
+                    }
+                }
+            });
+        }
+
+        function bindCandleClick(chartId, chartData) {
+            const chartEl = document.getElementById(chartId);
+            if (!chartEl) return;
+
+            chartEl.on('plotly_click', function(eventData) {
+                const tip = document.getElementById('candleTip');
+                if (tip && tip.style.display !== 'none') {
+                    tip.style.display = 'none';
+                    clearTimeout(candleTipTimer);
+                    return;
+                }
+
+                if (!eventData.points || eventData.points.length === 0) return;
+                const point = eventData.points[0];
+                const i = point.pointNumber;
+                if (i === undefined || !chartData.pct_chg) return;
+
+                const date = chartData.x[i];
+                const open = chartData.open[i];
+                const close = chartData.close[i];
+                const pct = chartData.pct_chg[i];
+                const isUp = close >= open;
+                const color = isUp ? '#ef232a' : '#14b143';
+                const sign = pct >= 0 ? '+' : '';
+
+                showCandleTip(chartEl, `${date} <span style="color:${color};font-weight:600">${sign}${pct}%</span>`);
+            });
+        }
+
+        let candleTipTimer = null;
+        function showCandleTip(anchorEl, html) {
+            let tip = document.getElementById('candleTip');
+            if (!tip) {
+                tip = document.createElement('div');
+                tip.id = 'candleTip';
+                tip.style.cssText = 'position:absolute;background:rgba(0,0,0,0.85);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;z-index:9999;pointer-events:none;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.3);';
+                document.body.appendChild(tip);
+            }
+            const rect = anchorEl.getBoundingClientRect();
+            tip.innerHTML = html;
+            tip.style.left = (rect.left + rect.width / 2 - 100) + 'px';
+            tip.style.top = (rect.top + 10) + 'px';
+            tip.style.display = 'block';
+
+            clearTimeout(candleTipTimer);
+            candleTipTimer = setTimeout(() => { tip.style.display = 'none'; }, 3000);
+        }
+
+        let landscapeData = null;
+        let currentLandscapeTab = 'daily';
+
+        async function openLandscapeView(ts_code, name) {
+            const modal = document.getElementById('landscapeModal');
+            const title = document.getElementById('landscapeTitle');
+            title.textContent = ts_code + ' ' + name + ' - K线图';
+            modal.classList.add('show');
+            document.body.style.overflow = 'hidden';
+
+            try {
+                const resp = await fetch('/api/stock/' + ts_code);
+                const data = await resp.json();
+                if (data.success && data.charts) {
+                    landscapeData = data.charts;
+                    renderLandscapeChart();
+                }
+            } catch (e) {
+                console.error('加载横屏图表失败:', e);
+            }
+        }
+
+        function closeLandscapeView(event) {
+            if (event && event.target !== event.currentTarget) return;
+            const modal = document.getElementById('landscapeModal');
+            modal.classList.remove('show');
+            document.body.style.overflow = '';
+            landscapeData = null;
+        }
+
+        function switchLandscapeTab(tab, el) {
+            currentLandscapeTab = tab;
+            document.querySelectorAll('.landscape-tab').forEach(t => t.classList.remove('active'));
+            if (el) el.classList.add('active');
+            renderLandscapeChart();
+        }
+
+        function renderLandscapeChart() {
+            if (!landscapeData) return;
+            const chartEl = document.getElementById('landscapeChart');
+            const tabTitles = { daily: '日线图（40日）', weekly: '周线图（40周）', monthly: '月线图（40月）' };
+            const data = landscapeData[currentLandscapeTab];
+            if (!data) return;
+
+            const traces = buildKlineTraces(data);
+            const layout = {
+                title: { text: tabTitles[currentLandscapeTab], font: { size: 14 } },
+                margin: { l: 20, r: 20, t: 40, b: 20 },
+                xaxis: {
+                    rangeslider: { visible: false },
+                    type: 'date',
+                    tickfont: { size: 11 },
+                    gridcolor: '#f0f0f0',
+                    gridwidth: 0.5,
+                    zeroline: false,
+                    fixedrange: true,
+                },
+                yaxis: {
+                    tickfont: { size: 11 },
+                    gridcolor: '#f0f0f0',
+                    gridwidth: 0.5,
+                    zeroline: false,
+                    fixedrange: true,
+                },
+                legend: {
+                    orientation: 'h',
+                    yanchor: 'bottom',
+                    y: 1.02,
+                    xanchor: 'right',
+                    x: 1,
+                    font: { size: 11 },
+                },
+                plot_bgcolor: 'white',
+                paper_bgcolor: 'white',
+                autosize: true,
+            };
+
+            Plotly.newPlot('landscapeChart', traces, layout, {
+                responsive: true,
+                displayModeBar: true,
+                displaylogo: false,
+                scrollZoom: false,
+                doubleClick: false,
+                showAxisDragHandles: false,
+                showAxisRangeEntryBoxes: false,
+                dragMode: 'none',
+                modeBarButtonsToRemove: ['lasso2d', 'select2d', 'zoomIn2d', 'zoomOut2d', 'autoScale2d', 'resetScale2d'],
+            });
+
+            setTimeout(() => {
+                Plotly.Plots.resize(chartEl);
+            }, 100);
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeLandscapeView();
+            }
+        });
+
+        function sortResults() {
+            const val = document.getElementById('sortSelect').value;
+            const [field, order] = val.split('|');
+
+            currentResults.sort((a, b) => {
+                let va = a[field];
+                let vb = b[field];
+                if (va === undefined || va === null) va = -Infinity;
+                if (vb === undefined || vb === null) vb = -Infinity;
+                if (order === 'asc') return va - vb;
+                return vb - va;
+            });
+
+            const data = { results: currentResults, total: currentResults.length };
+            renderResults(data);
+        }
+
+        function toggleGlobalLandscape() {
+            const body = document.body;
+            const btn = document.getElementById('landscapeToggleBtn');
+            body.classList.toggle('landscape-mode');
+            if (body.classList.contains('landscape-mode')) {
+                btn.classList.add('active');
+                btn.textContent = '📱 退出横屏';
+                setTimeout(() => {
+                    window.dispatchEvent(new Event('resize'));
+                }, 100);
+            } else {
+                btn.classList.remove('active');
+                btn.textContent = '📱 横屏模式';
+                setTimeout(() => {
+                    window.dispatchEvent(new Event('resize'));
+                }, 100);
+            }
+        }
+
+        async function refreshData() {
+            const btn = document.getElementById('refreshBtn');
+            btn.disabled = true;
+            btn.textContent = '刷新中...';
+
+            try {
+                const resp = await fetch('/api/refresh', { method: 'POST' });
+                const data = await resp.json();
+                if (data.success) {
+                    alert('数据刷新成功！');
+                    location.reload();
+                }
+            } catch (e) {
+                alert('刷新失败: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔄 强制刷新数据';
+            }
+        }
+
+        loadAiConfig();
+    </script>
+
+    <div class="landscape-modal" id="landscapeModal" onclick="closeLandscapeView(event)">
+        <div class="landscape-modal-content" onclick="event.stopPropagation()">
+            <div class="landscape-header">
+                <div class="landscape-title" id="landscapeTitle">K线图</div>
+                <div class="landscape-tabs">
+                    <div class="landscape-tab active" onclick="switchLandscapeTab('daily', this)">日线</div>
+                    <div class="landscape-tab" onclick="switchLandscapeTab('weekly', this)">周线</div>
+                    <div class="landscape-tab" onclick="switchLandscapeTab('monthly', this)">月线</div>
+                </div>
+                <button class="landscape-close" onclick="closeLandscapeView()">✕ 关闭</button>
+            </div>
+            <div class="landscape-chart-wrap">
+                <div id="landscapeChart" class="landscape-chart"></div>
+            </div>
+            <div class="landscape-tip">💡 横屏手机查看效果更佳，可双指缩放</div>
+        </div>
+    </div>
+</body>
+</html>

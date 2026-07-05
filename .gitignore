@@ -1,0 +1,7 @@
+data/*.pkl
+data/*.csv
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+*.log
